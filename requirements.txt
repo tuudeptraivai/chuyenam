@@ -1,0 +1,20 @@
+# Chạy bằng Python 3.11 (KHÔNG dùng 3.14 — PyTorch chưa hỗ trợ)
+#   /opt/homebrew/bin/python3.11 -m venv .venv
+#   .venv/bin/python -m pip install -r requirements.txt
+
+# --- Nền tảng ---
+torch
+torchaudio
+numpy
+
+# --- Xử lý âm thanh ---
+soundfile          # đọc/ghi WAV
+librosa            # resample, cắt khoảng lặng cho mẫu giọng
+
+# --- Backend web ---
+fastapi
+uvicorn[standard]
+python-multipart   # nhận file mẫu giọng upload
+
+# --- Model TTS (Giai đoạn 4) ---
+# f5-tts           # bỏ comment khi làm GĐ4 — nặng, cài sau
