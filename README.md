@@ -57,30 +57,63 @@ module.
 
 - [x] **GĐ 1** — Môi trường: venv Python 3.11 + PyTorch MPS
 - [x] **GĐ 2** — Backend FastAPI: endpoint TTS, đăng ký giọng, xử lý mẫu
-- [ ] **GĐ 3** — Frontend: nhập text, ghi âm mẫu, nghe/tải kết quả
-- [ ] **GĐ 4** — Clone giọng: cắm F5-TTS thật, thay `tts/stub.py`
-- [ ] **GĐ 5** — Hoàn thiện: tách câu + ghép, streaming, xuất WAV/MP3
+- [x] **GĐ 3** — Frontend: nhập text, ghi âm mẫu, nghe/tải kết quả
+- [x] **GĐ 4** — Clone giọng: F5-TTS tiếng Việt chạy thật trên MPS
+- [x] **GĐ 5** — Tách câu + ghép, streaming, xuất WAV/MP3
+
+## Số đo thật trên M1 8GB
+
+| | |
+|---|---|
+| Trọng số (sau khi rút gọn) | **1.3 GB** (gốc 5.39 GB) |
+| RAM đỉnh khi suy luận | **0.86 GB** |
+| RAM khi đọc 100.000 ký tự | **+2 MB** (ghi thẳng ra đĩa từng đoạn) |
+| Tốc độ, bài dài | **~1.2x** thời gian thực |
+| Nghe được câu đầu (bài ~8.000 ký tự) | **38s** thay vì 234s |
+| Xuất MP3 | 0.4s, nhỏ hơn WAV 3 lần |
 
 ## Chạy backend
 
+Cần **ffmpeg** một lần: `brew install ffmpeg`
+
+**Terminal 1 — backend** (cổng 8000):
+
 ```bash
-.venv/bin/uvicorn backend.main:app --reload
+.venv/bin/uvicorn backend.main:app
 ```
 
-Mở <http://127.0.0.1:8000/docs> để thử API trực tiếp.
+**Terminal 2 — frontend** (cổng 5173):
+
+```bash
+cd frontend && ../.venv/bin/python -m http.server 5173 --bind 127.0.0.1
+```
+
+Rồi mở <http://127.0.0.1:5173>
+
+Lần chạy đầu tải model ~5.4GB từ HuggingFace rồi tự rút gọn còn 1.3GB; các lần
+sau khởi động trong khoảng 10 giây.
 
 | Endpoint | Việc |
 |---|---|
-| `GET /api/health` | Trạng thái, engine đang chạy, thiết bị (mps/cpu) |
+| `GET /api/health` | Trạng thái, engine, thiết bị, `needs_reference` |
 | `GET /api/voices` | Danh sách giọng đã đăng ký |
 | `POST /api/voices` | Đăng ký giọng mới (form: `name`, `ref_text`, `sample`) |
 | `DELETE /api/voices/{id}` | Xoá giọng |
-| `POST /api/tts` | Đọc văn bản (json: `text`, `voice_id`) → WAV |
+| `POST /api/tts` | Đọc cả bài (json: `text`, `voice_id`, `format`) → WAV/MP3 |
+| `POST /api/tts/stream` | Đọc theo đoạn, trả NDJSON ngay khi xong từng đoạn |
+| `POST /api/convert/mp3` | Chuyển WAV có sẵn sang MP3 (không đọc lại) |
 
-**Hiện đang chạy engine giả lập** (`backend/tts/stub.py`): phát ra âm ngân nga
-đúng độ dài, **chưa đọc được chữ**. Mục đích là dựng và kiểm thử toàn bộ đường
-ống trước khi tải model 1000h. Model thật cắm vào ở GĐ4 — chỉ cần thêm
-`tts/f5.py` theo giao diện trong `tts/base.py` rồi đổi một dòng ở `main.py`.
+### Ba cái bẫy đã trả giá để biết
+
+**Cổng 5173 là bắt buộc** — backend chỉ mở CORS cho đúng cổng này. Mở
+`index.html` bằng `file://` sẽ hỏng CORS.
+
+**Chỉ chạy MỘT tiến trình uvicorn.** Mỗi tiến trình nạp một bản model; hai bản
+trên máy 8GB làm thrash swap, tốc độ tụt từ 4.5x xuống 98.8x. `--reload` sinh
+tiến trình cha-con nên dễ sót.
+
+**F5-TTS không có giọng mặc định** — nó là zero-shot cloning, phải đăng ký một
+giọng mẫu trước khi đọc được gì.
 
 ## Lưu ý về 8GB RAM
 

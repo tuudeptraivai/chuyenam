@@ -23,6 +23,14 @@ class TTSEngine(Protocol):
 
     name: str
 
+    # Engine có bắt buộc phải có giọng mẫu mới đọc được không.
+    #
+    # F5-TTS là model zero-shot cloning: nó KHÔNG có giọng riêng nào, luôn cần
+    # một mẫu để bắt chước. Ngược lại engine giả lập (hay Piper) có sẵn giọng
+    # và đọc được ngay. Frontend đọc cờ này qua /api/health để biết có nên bày
+    # ô "Giọng mặc định" hay không.
+    needs_reference: bool
+
     def load(self) -> None:
         """Nạp model vào bộ nhớ. Gọi một lần duy nhất."""
         ...

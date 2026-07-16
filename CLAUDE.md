@@ -79,16 +79,47 @@ Nếu dự án chuyển sang mục đích thương mại: đổi sang **Piper `v
 OpenVoice v2 tone converter (MIT)**. Clone kém giống hơn rõ rệt nhưng sạch
 pháp lý.
 
-## Trạng thái
+## Trạng thái — cả 5 giai đoạn đã xong
 
 - [x] GĐ1 — Môi trường: venv 3.11 + PyTorch MPS
-- [x] GĐ2 — Backend FastAPI + engine giả lập
-- [ ] GĐ3 — Frontend
-- [ ] GĐ4 — Cắm F5-TTS thật thay `tts/stub.py`
-- [ ] GĐ5 — Tách câu + ghép, streaming, xuất WAV/MP3
+- [x] GĐ2 — Backend FastAPI + lớp trừu tượng engine
+- [x] GĐ3 — Frontend: soạn thảo, thư viện giọng, ghi âm mẫu
+- [x] GĐ4 — F5-TTS tiếng Việt chạy thật trên MPS
+- [x] GĐ5 — Tách câu + ghép, streaming, xuất WAV/MP3
 
-**Engine hiện tại là giả lập** — phát âm ngân nga đúng độ dài, chưa đọc được
-chữ. Đây là chủ ý: dựng và kiểm thử đường ống trước khi tải model 1000h.
+`tts/stub.py` vẫn còn để thử đường ống mà không cần nạp model 1.3GB — đổi một
+dòng ở `main.py` là dùng lại được.
+
+## Những chỗ đã trả giá để tìm ra — đừng phá
+
+**Checkpoint phải rút gọn.** File trên HuggingFace nặng 5.39GB vì là checkpoint
+TRAIN (trọng số EMA + trọng số thường + trạng thái optimizer). Suy luận chỉ cần
+EMA ≈ 1.35GB. `load_checkpoint` của f5-tts gọi `torch.load` KHÔNG mmap, nhồi cả
+5.39GB vào RAM — máy 8GB chết ngay. `_slim_checkpoint()` trong `tts/f5.py` trích
+riêng EMA (dùng `mmap=True`) ra `models/f5_vi_ema.safetensors` một lần. RAM đỉnh
+xuống còn 0.86GB.
+
+**`NFE_STEP = 4`** (xem `config.py`) là núm tốc độ, người dùng chọn sau khi nghe
+so sánh 4 mức. Mặc định 32 chậm gấp 8.6 lần. Muốn đổi thì phải nghe lại.
+
+**Bộ nhớ đệm mẫu giọng** trong `F5Engine._ref_cache`. `preprocess_ref_audio_text`
+đọc file mẫu từ đĩa, cắt lặng, xén 12s — kết quả không phụ thuộc văn bản, mà văn
+bản dài bị tách thành hàng trăm đoạn. Bỏ đệm là làm lại hàng trăm lần.
+
+**Cần ffmpeg** (`brew install ffmpeg`). `utils_infer.py:403` gọi
+`torchaudio.load`, uỷ thác cho torchcodec, đòi libavutil. Không có là chết khi
+đọc giọng mẫu. Cũng dùng cho xuất MP3.
+
+**Chỉ chạy MỘT tiến trình uvicorn.** Mỗi tiến trình nạp một bản model; hai bản
+trên máy 8GB làm thrash swap và tốc độ tụt từ 4.5x xuống 98.8x. Cẩn thận với
+`--reload`: nó sinh tiến trình cha-con, giết con thì cha đẻ lại.
+
+**F5-TTS KHÔNG có giọng mặc định.** Nó là zero-shot cloning, luôn cần mẫu.
+`engine.needs_reference` báo qua `/api/health`; frontend dựa vào đó để ẩn ô
+"Giọng mặc định". Đừng bày ô đó ra rồi báo lỗi khi bấm.
+
+**F5-TTS chỉ dùng 12 giây đầu** của mẫu giọng (`MAX_REF_SECONDS = 30` là thừa,
+chưa hạ vì cần bàn với người dùng trước — xem AGENTS.md §7).
 
 ## Git
 

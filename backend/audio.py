@@ -7,6 +7,7 @@ chuẩn hoá này quan trọng không kém phần chạy model.
 from __future__ import annotations
 
 import io
+import subprocess
 from pathlib import Path
 
 import librosa
@@ -62,6 +63,23 @@ def to_wav_bytes(wave: np.ndarray, sample_rate: int = SAMPLE_RATE) -> bytes:
     buf = io.BytesIO()
     sf.write(buf, wave, sample_rate, format="WAV", subtype="PCM_16")
     return buf.getvalue()
+
+
+def wav_to_mp3(wav_path: Path, mp3_path: Path, bitrate: str = "128k") -> None:
+    """Chuyển WAV sang MP3 bằng ffmpeg.
+
+    WAV 24kHz mono khoảng 2.9MB mỗi phút — bài dài ra file rất nặng. MP3 128k
+    nhỏ hơn cỡ 6 lần, đủ tốt cho giọng nói.
+
+    Cần ffmpeg trên máy (brew install ffmpeg). Đây cũng chính là thứ torchaudio
+    cần để đọc giọng mẫu, nên nếu app chạy được thì ffmpeg đã có.
+    """
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav_path),
+         "-codec:a", "libmp3lame", "-b:a", bitrate, str(mp3_path)],
+        check=True,
+        capture_output=True,
+    )
 
 
 def save_wav(wave: np.ndarray, path: Path, sample_rate: int = SAMPLE_RATE) -> None:
