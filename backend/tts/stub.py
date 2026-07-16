@@ -21,6 +21,7 @@ CHARS_PER_SECOND = 14.0
 
 class StubEngine:
     name = "stub"
+    needs_reference = False  # tự tạo âm thanh, không cần mẫu
 
     def load(self) -> None:
         pass
